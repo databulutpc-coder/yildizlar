@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Uzayda Yüzen Orka, Mavi Nokta Kalp ve Oyuncak Silahlı Ayı</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Poppins:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #000000;
+      overflow: hidden;
+      height: 100vh;
+      height: 100dvh;
+      width: 100%;
+      max-width: 100vw;
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      font-family: 'Poppins', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: crosshair;
+      touch-action: none;
+      will-change: transform;
+    }
+
+    .pink-quote {
+      position: fixed;
+      left: var(--quote-x, 50vw);
+      top: var(--quote-y, 24px);
+      transform: translate(-50%, -100%);
+      z-index: 2;
+      pointer-events: none;
+      text-align: center;
+      font-size: clamp(0.76rem, 2.5vw, 1.05rem);
+      font-weight: 500;
+      color: #ffc2e8;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      max-width: 94vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow:
+        0 0 8px rgba(255, 77, 184, 0.92),
+        0 0 18px rgba(255, 45, 138, 0.72),
+        0 0 32px rgba(236, 72, 153, 0.5);
+      animation: pinkGlowPulse 3s ease-in-out infinite;
+    }
+
+    @keyframes pinkGlowPulse {
+      0%, 100% {
+        color: #ffc2e8;
+        text-shadow:
+          0 0 8px rgba(255, 77, 184, 0.88),
+          0 0 18px rgba(255, 45, 138, 0.68),
+          0 0 30px rgba(236, 72, 153, 0.48);
+      }
+      50% {
+        color: #ffe6f6;
+        text-shadow:
+          0 0 11px rgba(255, 105, 198, 1),
+          0 0 24px rgba(255, 45, 138, 0.88),
+          0 0 40px rgba(244, 114, 182, 0.68);
+      }
+    }
+
+    .message-box {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      padding: 0 16px calc(24px + env(safe-area-inset-bottom, 0px));
+      pointer-events: none;
+      max-width: 100%;
+      flex-shrink: 0;
+    }
+
+    .message-box p {
+      font-size: clamp(0.75rem, 2.8vw, 0.85rem);
+      color: rgba(186, 230, 253, 0.65);
+      letter-spacing: 0.6px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="sceneCanvas"></canvas>
+
+  <div id="pinkQuote" class="pink-quote">Yıldızlar bile senin kadar güzel parlamıyor.</div>
+
+  <div class="message-box">
+    <p>SENİ ÇOK SEVİYOM LA jsjsjsjsjjsj✨</p>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('sceneCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const pinkQuoteEl = document.getElementById('pinkQuote');
+
+      let width = 0;
+      let height = 0;
+      const isMobileViewport = () => width < 640 || height > width * 1.15;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function getViewportSize() {
+        const vv = window.visualViewport;
+        const docEl = document.documentElement;
+        const w = vv && vv.width ? vv.width : (docEl.clientWidth || window.innerWidth || 360);
+        const h = vv && vv.height ? vv.height : (docEl.clientHeight || window.innerHeight || 640);
+        return {
+          w: Math.max(240, Math.min(w, window.innerWidth || w)),
+          h: Math.max(320, Math.min(h, window.innerHeight || h))
+        };
+      }
+
+      function resize() {
+        const vp = getViewportSize();
+        width = vp.w;
+        height = vp.h;
+        dpr = Math.min(window.devicePixelRatio || 1, isMobileViewport() ? 1.5 : 2);
+        canvas.width = Math.max(1, Math.floor(width * dpr));
+        canvas.height = Math.max(1, Math.floor(height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener('resize', resize);
+      window.addEventListener('orientationchange', () => {
+        resize();
+        setTimeout(resize, 120);
+        setTimeout(resize, 350);
+      });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', resize);
+      }
+      resize();
+      setTimeout(resize, 150);
+
+      const pointer = {
+        x: null,
+        y: null,
+        active: false,
+        detectRadius: 95,
+        maxStretch: 32
+      };
+
+      function setPointer(x, y, active) {
+        if (typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y)) {
+          pointer.x = x;
+          pointer.y = y;
+        }
+        pointer.active = Boolean(active);
+      }
+
+      window.addEventListener('pointermove', (e) => {
+        setPointer(e.clientX, e.clientY, true);
+      }, { passive: true });
+
+      window.addEventListener('pointerdown', (e) => {
+        setPointer(e.clientX, e.clientY, true);
+      }, { passive: true });
+
+      window.addEventListener('pointerup', () => {
+        setPointer(undefined, undefined, false);
+      }, { passive: true });
+
+      window.addEventListener('pointercancel', () => {
+        setPointer(undefined, undefined, false);
+      }, { passive: true });
+
+      window.addEventListener('mouseleave', () => {
+        setPointer(undefined, undefined, false);
+      }, { passive: true });
+
+      window.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) {
+          setPointer(e.touches[0].clientX, e.touches[0].clientY, true);
+        }
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 0) {
+          setPointer(e.touches[0].clientX, e.touches[0].clientY, true);
+        }
+      }, { passive: true });
+      window.addEventListener('touchend', (e) => {
+        if (e.touches && e.touches.length > 0) {
+          setPointer(e.touches[0].clientX, e.touches[0].clientY, true);
+        } else {
+          setPointer(undefined, undefined, false);
+        }
+      }, { passive: true });
+      window.addEventListener('touchcancel', () => setPointer(undefined, undefined, false), { passive: true });
+
+      // Uzay bulutsuları ve yıldızlar
+      const nebulae = [
+        { rx: 0.22, ry: 0.26, rad: 0.34, colorA: 'rgba(14, 165, 233, 0.18)', colorB: 'rgba(0, 0, 0, 0)' },
+        { rx: 0.78, ry: 0.30, rad: 0.38, colorA: 'rgba(236, 72, 153, 0.14)', colorB: 'rgba(0, 0, 0, 0)' },
+        { rx: 0.52, ry: 0.72, rad: 0.42, colorA: 'rgba(34, 211, 238, 0.16)', colorB: 'rgba(0, 0, 0, 0)' }
+      ];
+
+      const starCount = 135;
+      const stars = Array.from({ length: starCount }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        size: 0.7 + Math.random() * 2.0,
+        twinklePhase: Math.random() * Math.PI * 2,
+        twinkleSpeed: 0.015 + Math.random() * 0.035,
+        depth: 0.3 + Math.random() * 0.9
+      }));
+
+      const starTrails = [];
+
+      function spawnStarTrail(x, y, vx, vy, isPink = false) {
+        const maxTrails = isPink ? 180 : 100;
+        while (starTrails.length >= maxTrails) {
+          starTrails.shift();
+        }
+        const pinkPalette = ['#ff4db8', '#ff85d0', '#ffd1ee', '#ff1f9d', '#ff99dc'];
+        starTrails.push({
+          x,
+          y,
+          vx: vx * (isPink ? 0.22 : 0.16) + (Math.random() - 0.5) * (isPink ? 1.5 : 0.8),
+          vy: vy * (isPink ? 0.22 : 0.16) + (Math.random() - 0.5) * (isPink ? 1.5 : 0.8),
+          r: isPink ? 1.8 + Math.random() * 3.1 : 1.2 + Math.random() * 2.2,
+          alpha: 1.0,
+          color: isPink
+            ? pinkPalette[(Math.random() * pinkPalette.length) | 0]
+            : (Math.random() < 0.55 ? '#38f8ff' : '#ffffff'),
+          glow: isPink
+        });
+      }
+
+      // 3D Mavi Nokta Kalp
+      function getHeartPoint(t, scale) {
+        const sinT = Math.sin(t);
+        const x = 16 * sinT * sinT * sinT;
+        const y = -(
+          13 * Math.cos(t) -
+          5 * Math.cos(2 * t) -
+          2 * Math.cos(3 * t) -
+          Math.cos(4 * t)
+        );
+        return { x: x * scale, y: y * scale };
+      }
+
+      const bluePalette = ['#00f7ff', '#38bdf8', '#22d3ee', '#7dd3fc', '#bae6fd'];
+
+      class HeartParticle {
+        constructor() {
+          this.t = Math.random() * Math.PI * 2;
+          const isEdge = Math.random() < 0.52;
+          this.layerScale = isEdge
+            ? 0.93 + Math.random() * 0.07
+            : Math.pow(Math.random(), 0.48) * 0.93;
+          this.zOffset = (Math.random() - 0.5) * 55 * (1 - this.layerScale * 0.45);
+          this.x = width * 0.5;
+          this.y = height * 0.48;
+          this.vx = 0;
+          this.vy = 0;
+          this.baseRadius = Math.random() * 1.1 + 0.88;
+          this.radius = this.baseRadius;
+          this.color = bluePalette[(Math.random() * bluePalette.length) | 0];
+          this.twinkleSpeed = Math.random() * 0.04 + 0.015;
+          this.twinklePhase = Math.random() * Math.PI * 2;
+          this.isFollowing = false;
+        }
+
+        update(cosY, sinY, heartScale, centerX, centerY, dt) {
+          this.twinklePhase += this.twinkleSpeed * dt;
+
+          const raw = getHeartPoint(this.t, heartScale * this.layerScale);
+          const hx = raw.x;
+          const hy = raw.y;
+          const hz = this.zOffset;
+
+          const rotX = hx * cosY - hz * sinY;
+          const rotZ = hx * sinY + hz * cosY;
+
+          const fov = 480;
+          const perspective = fov / (fov + rotZ);
+
+          const homeX = centerX + rotX * perspective;
+          const homeY = centerY + hy * perspective;
+
+          let goalX = homeX;
+          let goalY = homeY;
+          let attracted = false;
+
+          if (pointer.active && pointer.x !== null && pointer.y !== null) {
+            const dx = pointer.x - homeX;
+            const dy = pointer.y - homeY;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist < pointer.detectRadius && dist > 0.1) {
+              attracted = true;
+              const pullRatio = 1 - dist / pointer.detectRadius;
+              const stretch = Math.min(dist, pointer.maxStretch * pullRatio * 1.35);
+              goalX = homeX + (dx / dist) * stretch;
+              goalY = homeY + (dy / dist) * stretch;
+            }
+          }
+
+          this.isFollowing = attracted;
+
+          const spring = attracted ? 0.14 : 0.09;
+          const friction = 0.78;
+          this.vx = (this.vx + (goalX - this.x) * spring * dt) * friction;
+          this.vy = (this.vy + (goalY - this.y) * spring * dt) * friction;
+
+          this.x += this.vx * dt;
+          this.y += this.vy * dt;
+
+          const depthScale = Math.max(0.65, Math.min(1.25, perspective));
+          const twinkle = 0.82 + Math.sin(this.twinklePhase) * 0.25;
+          this.radius = this.baseRadius * depthScale * twinkle * (attracted ? 1.4 : 1.08);
+        }
+      }
+
+      function drawHeartParticles(particles) {
+        const buckets = new Map();
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          const fill = p.isFollowing ? '#ff4db8' : p.color;
+          let list = buckets.get(fill);
+          if (!list) {
+            list = [];
+            buckets.set(fill, list);
+          }
+          list.push(p);
+        }
+
+        for (const [fill, list] of buckets.entries()) {
+          ctx.fillStyle = fill;
+          ctx.beginPath();
+          for (let i = 0; i < list.length; i++) {
+            const p = list[i];
+            ctx.moveTo(p.x + p.radius, p.y);
+            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          }
+          ctx.fill();
+        }
+      }
+
+      const heartParticleCount = 950;
+      const heartParticles = Array.from({ length: heartParticleCount }, () => new HeartParticle());
+      let heartAngleY = 0;
+
+      // Yan profilden yüzen ve imleci yakalamaya çalışan Orka (orijinal yapı korundu)
+      const orca = {
+        x: width * 0.35,
+        y: height * 0.45,
+        vx: 0,
+        vy: 0,
+        facing: 1,
+        pitch: 0,
+        swimPhase: 0,
+        scale: 1.38,
+        trailTimer: 0
+      };
+
+      function updateOrca(dt, elapsed) {
+        let targetX = pointer.active && typeof pointer.x === 'number'
+          ? pointer.x
+          : width * 0.5 + Math.cos(elapsed * 0.0008) * (width * 0.22);
+        let targetY = pointer.active && typeof pointer.y === 'number'
+          ? pointer.y
+          : height * 0.44 + Math.sin(elapsed * 0.0011) * (height * 0.14);
+
+        const dx = targetX - orca.x;
+        const dy = targetY - orca.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (Math.abs(dx) > 8) {
+          const desiredFacing = dx >= 0 ? 1 : -1;
+          orca.facing += (desiredFacing - orca.facing) * Math.min(1, 0.34 * dt);
+        }
+
+        const followBoost = pointer.active ? 2.15 : 1.25;
+        const speedBoost = Math.min(7.8, (2.25 + dist / 95) * followBoost);
+        const accel = 0.082 * speedBoost;
+        if (dist > 3) {
+          orca.vx += (dx / dist) * accel * dt;
+          orca.vy += (dy / dist) * accel * dt;
+        }
+
+        const damping = Math.pow(pointer.active ? 0.918 : 0.925, dt);
+        orca.vx *= damping;
+        orca.vy *= damping;
+
+        orca.x += orca.vx * dt;
+        orca.y += orca.vy * dt;
+
+        const margin = isMobileViewport() ? 48 : 80;
+        orca.x = Math.max(margin, Math.min(width - margin, orca.x));
+        orca.y = Math.max(margin, Math.min(height - margin - 65, orca.y));
+
+        const speed = Math.hypot(orca.vx, orca.vy);
+        orca.swimPhase += (0.2 + speed * 0.08) * dt;
+
+        const mobile = isMobileViewport();
+        const desiredScale = mobile ? Math.max(0.58, Math.min(0.76, width / 520)) : 1.38;
+        orca.scale += (desiredScale - orca.scale) * Math.min(1, 0.12 * dt);
+
+        const signX = orca.facing >= 0 ? 1 : -1;
+        const relVx = Math.max(1.2, Math.abs(orca.vx));
+        const desiredPitch = Math.max(-0.55, Math.min(0.55, (orca.vy * signX) / (relVx * 2.2)));
+        orca.pitch += (desiredPitch - orca.pitch) * Math.min(1, 0.28 * dt);
+
+        orca.trailTimer += dt;
+        const emitInterval = pointer.active ? 0.42 : 1.5;
+        while (orca.trailTimer >= emitInterval) {
+          orca.trailTimer -= emitInterval;
+          const tailOffsetX = -orca.facing * 54 * orca.scale;
+          const tailOffsetY = Math.sin(orca.swimPhase) * 8 * orca.scale;
+          const burstCount = pointer.active ? 2 : 1;
+          for (let b = 0; b < burstCount; b++) {
+            spawnStarTrail(
+              orca.x + tailOffsetX + (Math.random() - 0.5) * 10,
+              orca.y + tailOffsetY + (Math.random() - 0.5) * 10,
+              -orca.vx,
+              -orca.vy,
+              pointer.active
+            );
+          }
+        }
+      }
+
+      function drawOrca() {
+        const s = orca.scale;
+        const tailWag = Math.sin(orca.swimPhase) * 11;
+        const pecSwing = Math.cos(orca.swimPhase * 0.85) * 6;
+        const flipX = orca.facing >= 0 ? 1 : -1;
+
+        ctx.save();
+        ctx.translate(orca.x, orca.y);
+        ctx.scale(flipX * s, s);
+        ctx.rotate(orca.pitch);
+
+        // Uzak göğüs yüzgeci
+        ctx.save();
+        ctx.translate(-3, 9);
+        ctx.rotate(0.18 - pecSwing * 0.015);
+        ctx.fillStyle = 'rgba(30, 58, 95, 0.85)';
+        ctx.beginPath();
+        ctx.moveTo(2, -1);
+        ctx.quadraticCurveTo(-7, 7, -14, 17);
+        ctx.quadraticCurveTo(-4, 13, 5, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Yakın göğüs yüzgeci
+        ctx.save();
+        ctx.translate(-7, 11);
+        ctx.rotate(0.28 + pecSwing * 0.025);
+        const pecGrad = ctx.createLinearGradient(4, -3, -18, 28);
+        pecGrad.addColorStop(0, '#475569');
+        pecGrad.addColorStop(0.45, '#1e293b');
+        pecGrad.addColorStop(1, '#0f172a');
+        ctx.fillStyle = pecGrad;
+        ctx.beginPath();
+        ctx.moveTo(6, -3);
+        ctx.bezierCurveTo(-2, 6, -12, 17, -23, 28);
+        ctx.bezierCurveTo(-13, 26, -2, 18, 9, 5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.65)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(5, -2.5);
+        ctx.bezierCurveTo(-2, 6, -11, 16, -21.5, 26.5);
+        ctx.stroke();
+        ctx.restore();
+
+        // Kuyruk yüzgeci
+        ctx.save();
+        ctx.translate(-51, tailWag * 0.65);
+        ctx.rotate(tailWag * 0.03);
+        const flukeGrad = ctx.createLinearGradient(4, -18, -24, 18);
+        flukeGrad.addColorStop(0, '#334155');
+        flukeGrad.addColorStop(0.5, '#1e293b');
+        flukeGrad.addColorStop(1, '#0f172a');
+        ctx.fillStyle = flukeGrad;
+        ctx.beginPath();
+        ctx.moveTo(5, -2);
+        ctx.bezierCurveTo(-6, -13, -16, -19, -26, -15);
+        ctx.bezierCurveTo(-19, -9, -15, -4, -13, 0);
+        ctx.bezierCurveTo(-16, 5, -20, 10, -25, 16);
+        ctx.bezierCurveTo(-14, 18, -5, 11, 5, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.45)';
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+        ctx.restore();
+
+        // Ana gövde
+        const bodyGrad = ctx.createLinearGradient(0, -24, 0, 22);
+        bodyGrad.addColorStop(0, '#475569');
+        bodyGrad.addColorStop(0.28, '#1e293b');
+        bodyGrad.addColorStop(0.75, '#0f172a');
+        bodyGrad.addColorStop(1, '#090d16');
+
+        ctx.fillStyle = bodyGrad;
+        ctx.beginPath();
+        ctx.moveTo(47, 1.5);
+        ctx.bezierCurveTo(43, -9, 32, -16.5, 16, -17.8);
+        ctx.bezierCurveTo(-4, -19, -28, -14.5, -52, tailWag * 0.55 - 1.5);
+        ctx.bezierCurveTo(-30, 12.5, -6, 17.5, 19, 14.8);
+        ctx.bezierCurveTo(35, 13, 44, 7.5, 47, 1.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.42)';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        // Sırt yüzgeci
+        const dorsalGrad = ctx.createLinearGradient(-12, -52, -12, -15);
+        dorsalGrad.addColorStop(0, '#475569');
+        dorsalGrad.addColorStop(0.45, '#1e293b');
+        dorsalGrad.addColorStop(1, '#0f172a');
+        ctx.fillStyle = dorsalGrad;
+        ctx.beginPath();
+        ctx.moveTo(-4, -17.2);
+        ctx.bezierCurveTo(-8, -33, -13, -45, -20, -52);
+        ctx.bezierCurveTo(-18, -39, -18.5, -27, -24, -15.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.5)';
+        ctx.lineWidth = 1.05;
+        ctx.stroke();
+
+        // Eyer lekesi
+        const saddleGrad = ctx.createLinearGradient(-22, -22, -33, -13);
+        saddleGrad.addColorStop(0, 'rgba(203, 213, 225, 0.68)');
+        saddleGrad.addColorStop(1, 'rgba(148, 163, 184, 0.28)');
+        ctx.fillStyle = saddleGrad;
+        ctx.beginPath();
+        ctx.moveTo(-21.5, -16.2);
+        ctx.bezierCurveTo(-25, -22.5, -31, -21, -34, -16.5);
+        ctx.bezierCurveTo(-31, -13.5, -25.5, -13, -22, -13.5);
+        ctx.closePath();
+        ctx.fill();
+
+        // Beyaz karın kuşağı
+        const bellyGrad = ctx.createLinearGradient(16, 6, -18, 14);
+        bellyGrad.addColorStop(0, '#ffffff');
+        bellyGrad.addColorStop(0.65, '#f1f5f9');
+        bellyGrad.addColorStop(1, '#cbd5e1');
+        ctx.fillStyle = bellyGrad;
+        ctx.beginPath();
+        ctx.moveTo(18, 9.5);
+        ctx.bezierCurveTo(6, 15.5, -8, 15.2, -19, 10.2);
+        ctx.bezierCurveTo(-8, 8.2, 6, 6.2, 18, 6.8);
+        ctx.closePath();
+        ctx.fill();
+
+        // Beyaz göz lekesi
+        ctx.save();
+        ctx.translate(25.5, -5.6);
+        ctx.rotate(-0.24);
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(0.6, 0.8, 5.8, 2.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 5.5, 2.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Göz bebeği ve parlaklık
+        ctx.fillStyle = '#020617';
+        ctx.beginPath();
+        ctx.arc(27.2, -5.3, 1.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.beginPath();
+        ctx.arc(27.6, -5.8, 0.65, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ağız çizgisi
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.65)';
+        ctx.lineWidth = 1.25;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(46.2, 2.2);
+        ctx.bezierCurveTo(36, 4.5, 27, 3.8, 20.5, 2.4);
+        ctx.stroke();
+
+        // Islak deri parıltısı
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.65)';
+        ctx.lineWidth = 1.35;
+        ctx.beginPath();
+        ctx.moveTo(42, -5.5);
+        ctx.bezierCurveTo(28, -14.5, 10, -17.5, -4.5, -17.2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.moveTo(-5, -17.5);
+        ctx.bezierCurveTo(-9, -33, -14, -44.5, -19.8, -51.5);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // Ayı + oyuncak tabanca + yukarıya nokta nokta R, kalp ve A
+      const tinyBear = {
+        x: Math.max(95, width * 0.18),
+        y: Math.max(130, height * 0.77),
+        scale: 1.16,
+        breathPhase: 0,
+        recoil: 0,
+        shotCooldown: 0,
+        rPoints: [
+          { x: 0.08, y: 1.00 }, { x: 0.08, y: 0.90 }, { x: 0.08, y: 0.80 },
+          { x: 0.08, y: 0.70 }, { x: 0.08, y: 0.60 }, { x: 0.08, y: 0.50 },
+          { x: 0.08, y: 0.40 }, { x: 0.08, y: 0.30 }, { x: 0.08, y: 0.20 },
+          { x: 0.08, y: 0.10 }, { x: 0.08, y: 0.00 },
+          { x: 0.20, y: 0.00 }, { x: 0.32, y: 0.00 }, { x: 0.44, y: 0.00 },
+          { x: 0.56, y: 0.00 }, { x: 0.68, y: 0.01 }, { x: 0.78, y: 0.04 },
+          { x: 0.85, y: 0.11 }, { x: 0.88, y: 0.20 }, { x: 0.88, y: 0.29 },
+          { x: 0.84, y: 0.38 }, { x: 0.76, y: 0.45 }, { x: 0.66, y: 0.49 },
+          { x: 0.54, y: 0.50 }, { x: 0.42, y: 0.50 }, { x: 0.30, y: 0.50 },
+          { x: 0.18, y: 0.50 },
+          { x: 0.28, y: 0.59 }, { x: 0.40, y: 0.69 }, { x: 0.52, y: 0.79 },
+          { x: 0.64, y: 0.89 }, { x: 0.76, y: 0.96 }, { x: 0.88, y: 1.00 }
+        ],
+        aPoints: [
+          { x: 0.06, y: 1.00 }, { x: 0.12, y: 0.86 }, { x: 0.18, y: 0.72 },
+          { x: 0.24, y: 0.58 }, { x: 0.30, y: 0.44 }, { x: 0.36, y: 0.30 },
+          { x: 0.42, y: 0.15 }, { x: 0.46, y: 0.00 },
+          { x: 0.50, y: 0.15 }, { x: 0.56, y: 0.30 }, { x: 0.62, y: 0.44 },
+          { x: 0.68, y: 0.58 }, { x: 0.74, y: 0.72 }, { x: 0.80, y: 0.86 },
+          { x: 0.86, y: 1.00 },
+          { x: 0.21, y: 0.64 }, { x: 0.32, y: 0.64 }, { x: 0.43, y: 0.64 },
+          { x: 0.54, y: 0.64 }, { x: 0.65, y: 0.64 }, { x: 0.70, y: 0.64 }
+        ],
+        heartPoints: [
+          { x: 0.50, y: 0.24 }, { x: 0.38, y: 0.12 }, { x: 0.22, y: 0.12 },
+          { x: 0.12, y: 0.24 }, { x: 0.14, y: 0.42 }, { x: 0.26, y: 0.58 },
+          { x: 0.38, y: 0.74 }, { x: 0.50, y: 0.90 }, { x: 0.62, y: 0.74 },
+          { x: 0.74, y: 0.58 }, { x: 0.86, y: 0.42 }, { x: 0.88, y: 0.24 },
+          { x: 0.78, y: 0.12 }, { x: 0.62, y: 0.12 }
+        ],
+        nextPointIndex: 0,
+        placedDots: [],
+        activeBullets: [],
+        resetTimer: 0
+      };
+
+      const toySparks = [];
+
+      function getTotalLetterDotCount() {
+        return tinyBear.rPoints.length + tinyBear.aPoints.length + tinyBear.heartPoints.length;
+      }
+
+      function getLetterSkyBounds() {
+        const mobile = isMobileViewport();
+        const boxW = mobile
+          ? Math.min(138, Math.max(106, width * 0.32))
+          : Math.min(230, Math.max(145, width * 0.24));
+        const boxH = mobile
+          ? Math.min(54, Math.max(40, height * 0.072))
+          : Math.min(62, Math.max(40, height * 0.095));
+        const startX = mobile
+          ? Math.max(14, width * 0.54 - boxW * 0.5)
+          : width * 0.5 - boxW * 0.5;
+        const topY = mobile ? Math.max(38, height * 0.075) : Math.max(54, height * 0.105);
+        return { boxW, boxH, startX, topY };
+      }
+
+      function positionQuoteOverRA() {
+        if (!pinkQuoteEl) return;
+        const { boxW, startX, topY } = getLetterSkyBounds();
+        const centerRAX = startX + boxW * 0.5;
+        const clampedX = Math.max(12, Math.min(width - 12, centerRAX));
+        const clampedY = Math.max(22, topY - 4);
+        pinkQuoteEl.style.setProperty('--quote-x', `${clampedX.toFixed(1)}px`);
+        pinkQuoteEl.style.setProperty('--quote-y', `${clampedY.toFixed(1)}px`);
+      }
+
+      function mapNormToSky(nx, ny, itemIndex) {
+        const { boxW, boxH, startX, topY } = getLetterSkyBounds();
+        const sideLetterW = boxW * 0.33;
+        const miniHeartW = boxW * 0.22;
+        const gap = boxW * 0.055;
+
+        if (itemIndex === 0) {
+          return {
+            x: startX + nx * sideLetterW,
+            y: topY + ny * boxH
+          };
+        }
+        if (itemIndex === 1) {
+          const heartStartX = startX + sideLetterW + gap;
+          const heartTopY = topY + boxH * 0.14;
+          const heartBoxH = boxH * 0.72;
+          return {
+            x: heartStartX + nx * miniHeartW,
+            y: heartTopY + ny * heartBoxH
+          };
+        }
+        const aStartX = startX + sideLetterW + gap + miniHeartW + gap;
+        return {
+          x: aStartX + nx * sideLetterW,
+          y: topY + ny * boxH
+        };
+      }
+
+      function getTargetDotByIndex(idx) {
+        const rLen = tinyBear.rPoints.length;
+        const aLen = tinyBear.aPoints.length;
+        if (idx < rLen) {
+          const pt = tinyBear.rPoints[idx];
+          return mapNormToSky(pt.x, pt.y, 0);
+        }
+        if (idx < rLen + aLen) {
+          const pt = tinyBear.aPoints[Math.min(aLen - 1, idx - rLen)];
+          return mapNormToSky(pt.x, pt.y, 2);
+        }
+        const hIdx = Math.min(tinyBear.heartPoints.length - 1, idx - rLen - aLen);
+        const pt = tinyBear.heartPoints[hIdx];
+        return mapNormToSky(pt.x, pt.y, 1);
+      }
+
+      function spawnToySpark(x, y) {
+        if (toySparks.length > 55) {
+          toySparks.shift();
+        }
+        toySparks.push({
+          x: x + (Math.random() - 0.5) * 6,
+          y: y + (Math.random() - 0.5) * 6,
+          vx: (Math.random() - 0.5) * 1.4,
+          vy: (Math.random() - 0.5) * 1.4 - 0.3,
+          r: 1.1 + Math.random() * 1.8,
+          alpha: 0.95
+        });
+      }
+
+      function updateTinyBear(dt) {
+        positionQuoteOverRA();
+
+        const mobile = isMobileViewport();
+        const targetScale = mobile ? Math.max(0.62, Math.min(0.78, width / 500)) : 1.16;
+        tinyBear.scale += (targetScale - tinyBear.scale) * Math.min(1, 0.15 * dt);
+
+        const padX = mobile ? 36 : 95;
+        const anchorX = Math.max(padX, Math.min(width - padX, mobile ? width * 0.16 : width * 0.18));
+        const minY = mobile ? 110 : 130;
+        const maxY = mobile ? Math.max(minY + 24, height - 155) : height - 135;
+        const anchorY = Math.max(minY, Math.min(maxY, mobile ? height * 0.68 : height * 0.77));
+        tinyBear.x = anchorX;
+        tinyBear.y = anchorY;
+
+        tinyBear.breathPhase += 0.045 * dt;
+        tinyBear.recoil = Math.max(0, tinyBear.recoil - 0.1 * dt);
+
+        const totalDots = getTotalLetterDotCount();
+
+        if (tinyBear.nextPointIndex < totalDots) {
+          tinyBear.shotCooldown -= dt;
+          if (tinyBear.shotCooldown <= 0) {
+            tinyBear.shotCooldown = 4.6;
+            tinyBear.recoil = 1;
+
+            const s = tinyBear.scale;
+            const muzzleX = tinyBear.x + 25 * s;
+            const muzzleY = tinyBear.y - 12 * s;
+            const target = getTargetDotByIndex(tinyBear.nextPointIndex);
+
+            tinyBear.activeBullets.push({
+              x: muzzleX,
+              y: muzzleY,
+              startX: muzzleX,
+              startY: muzzleY,
+              targetX: target.x,
+              targetY: target.y,
+              progress: 0,
+              speed: 0.085
+            });
+
+            spawnToySpark(muzzleX, muzzleY);
+            tinyBear.nextPointIndex++;
+          }
+        } else if (tinyBear.activeBullets.length === 0) {
+          tinyBear.resetTimer += dt;
+          if (tinyBear.resetTimer > 110) {
+            tinyBear.resetTimer = 0;
+            tinyBear.nextPointIndex = 0;
+            tinyBear.placedDots = [];
+          }
+        }
+
+        for (let i = tinyBear.activeBullets.length - 1; i >= 0; i--) {
+          const b = tinyBear.activeBullets[i];
+          b.progress += b.speed * dt;
+          const t = Math.min(1, b.progress);
+          const arch = Math.sin(t * Math.PI) * -14;
+          b.x = b.startX + (b.targetX - b.startX) * t;
+          b.y = b.startY + (b.targetY - b.startY) * t + arch;
+
+          if (b.progress >= 1) {
+            tinyBear.placedDots.push({
+              x: b.targetX,
+              y: b.targetY,
+              pulse: 1
+            });
+            spawnToySpark(b.targetX, b.targetY);
+            tinyBear.activeBullets.splice(i, 1);
+          }
+        }
+
+        for (let i = 0; i < tinyBear.placedDots.length; i++) {
+          tinyBear.placedDots[i].pulse = Math.max(0, tinyBear.placedDots[i].pulse - 0.03 * dt);
+        }
+      }
+
+      function drawTinyBearAndLetters(dt) {
+        if (tinyBear.placedDots.length > 0) {
+          // Yumuşak pembe hale
+          ctx.fillStyle = 'rgba(255, 45, 110, 0.24)';
+          ctx.beginPath();
+          for (let i = 0; i < tinyBear.placedDots.length; i++) {
+            const dot = tinyBear.placedDots[i];
+            const haloR = (1.65 + dot.pulse * 1.05) * 2.3;
+            ctx.moveTo(dot.x + haloR, dot.y);
+            ctx.arc(dot.x, dot.y, haloR, 0, Math.PI * 2);
+          }
+          ctx.fill();
+
+          // Net çekirdek nokta
+          ctx.fillStyle = '#ff1e56';
+          ctx.beginPath();
+          for (let i = 0; i < tinyBear.placedDots.length; i++) {
+            const dot = tinyBear.placedDots[i];
+            const r = 1.65 + dot.pulse * 1.05;
+            ctx.moveTo(dot.x + r, dot.y);
+            ctx.arc(dot.x, dot.y, r, 0, Math.PI * 2);
+          }
+          ctx.fill();
+        }
+
+        for (let i = 0; i < tinyBear.activeBullets.length; i++) {
+          const b = tinyBear.activeBullets[i];
+          const prevT = Math.max(0, b.progress - 0.16);
+          const prevArch = Math.sin(prevT * Math.PI) * -12;
+          const tailX = b.startX + (b.targetX - b.startX) * prevT;
+          const tailY = b.startY + (b.targetY - b.startY) * prevT + prevArch;
+
+          ctx.beginPath();
+          ctx.moveTo(tailX, tailY);
+          ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = 'rgba(255, 77, 136, 0.85)';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, 2.0, 0, Math.PI * 2);
+          ctx.fillStyle = '#ff70a6';
+          ctx.fill();
+        }
+
+        for (let i = toySparks.length - 1; i >= 0; i--) {
+          const sp = toySparks[i];
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.alpha -= 0.025 * dt;
+          if (sp.alpha <= 0) {
+            toySparks.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, sp.alpha);
+          ctx.fillStyle = '#ff66a3';
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        const s = tinyBear.scale;
+        const breathe = Math.sin(tinyBear.breathPhase) * 1.1;
+
+        const furDarkGrad = ctx.createLinearGradient(-15, -26, 15, 22);
+        furDarkGrad.addColorStop(0, '#6e3f20');
+        furDarkGrad.addColorStop(0.55, '#4c2913');
+        furDarkGrad.addColorStop(1, '#2c1608');
+
+        const furMainGrad = ctx.createRadialGradient(-3, -14, 3, 2, 2, 24);
+        furMainGrad.addColorStop(0, '#a86b3c');
+        furMainGrad.addColorStop(0.55, '#7c4924');
+        furMainGrad.addColorStop(1, '#47250f');
+
+        const furLightGrad = ctx.createRadialGradient(4, 2, 1, 5, 5, 13);
+        furLightGrad.addColorStop(0, '#e8be91');
+        furLightGrad.addColorStop(0.7, '#c79260');
+        furLightGrad.addColorStop(1, '#9a683b');
+
+        ctx.save();
+        ctx.translate(tinyBear.x, tinyBear.y + breathe * s);
+        ctx.scale(s, s);
+
+        ctx.fillStyle = furDarkGrad;
+        ctx.beginPath();
+        ctx.arc(-11.5, -21.5, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.ellipse(-7.5, 17.5, 6.8, 4.6, 0.08, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(232, 190, 145, 0.22)';
+        ctx.lineWidth = 0.85;
+        for (let i = -3; i <= 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(-12.5, -2 + i * 3.2);
+          ctx.lineTo(-14.3, -2.5 + i * 3.2);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = furMainGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 14.5, 15.8, -0.04, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = furLightGrad;
+        ctx.beginPath();
+        ctx.ellipse(3.5, 5.2, 8.6, 10.6, 0.04, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = furMainGrad;
+        ctx.beginPath();
+        ctx.ellipse(8.2, 17.8, 7.2, 4.8, -0.05, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#c89666';
+        ctx.beginPath();
+        ctx.ellipse(9.5, 18.2, 4.2, 2.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = furMainGrad;
+        ctx.beginPath();
+        ctx.arc(1, -13, 13.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 228, 196, 0.24)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(0.5, -13, 12.6, Math.PI * 1.15, Math.PI * 1.75);
+        ctx.stroke();
+
+        ctx.fillStyle = furMainGrad;
+        ctx.beginPath();
+        ctx.arc(9.8, -22, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#c89262';
+        ctx.beginPath();
+        ctx.arc(10.2, -21.8, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = furLightGrad;
+        ctx.beginPath();
+        ctx.ellipse(9.2, -11, 6.8, 5, 0.05, 0, Math.PI * 2);
+        ctx.fill();
+
+        const noseGrad = ctx.createRadialGradient(14.5, -13, 0.4, 14.2, -12.4, 2.6);
+        noseGrad.addColorStop(0, '#475569');
+        noseGrad.addColorStop(0.5, '#1e1b18');
+        noseGrad.addColorStop(1, '#090706');
+        ctx.fillStyle = noseGrad;
+        ctx.beginPath();
+        ctx.ellipse(14.2, -12.3, 2.3, 1.8, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.beginPath();
+        ctx.arc(14.6, -13.1, 0.65, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#3b200e';
+        ctx.lineWidth = 1.15;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(13.8, -10.5);
+        ctx.quadraticCurveTo(11.5, -8.6, 9.2, -9.4);
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(6.2, -15.6, 2.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(6.9, -16.4, 0.85, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.65)';
+        ctx.beginPath();
+        ctx.arc(5.5, -14.9, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        const kick = tinyBear.recoil * 4;
+        ctx.save();
+        ctx.translate(7 - kick, 1);
+
+        ctx.strokeStyle = furMainGrad;
+        ctx.lineWidth = 5.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-2.5, 0.5);
+        ctx.lineTo(10, -1);
+        ctx.stroke();
+
+        const gripGrad = ctx.createLinearGradient(8, 0, 13, 7);
+        gripGrad.addColorStop(0, '#334155');
+        gripGrad.addColorStop(1, '#0f172a');
+        ctx.fillStyle = gripGrad;
+        ctx.beginPath();
+        ctx.moveTo(9, 0);
+        ctx.lineTo(13.5, 0);
+        ctx.lineTo(12, 7);
+        ctx.lineTo(8, 7);
+        ctx.closePath();
+        ctx.fill();
+
+        const gunBodyGrad = ctx.createLinearGradient(8, -6.5, 8, 0);
+        gunBodyGrad.addColorStop(0, '#f87171');
+        gunBodyGrad.addColorStop(0.45, '#dc2626');
+        gunBodyGrad.addColorStop(1, '#7f1d1d');
+        ctx.fillStyle = gunBodyGrad;
+        ctx.beginPath();
+        ctx.rect(7.5, -6.2, 12.5, 6.2);
+        ctx.fill();
+
+        const muzzleGrad = ctx.createLinearGradient(18, -5, 22, -1);
+        muzzleGrad.addColorStop(0, '#fef08a');
+        muzzleGrad.addColorStop(1, '#eab308');
+        ctx.fillStyle = muzzleGrad;
+        ctx.beginPath();
+        ctx.rect(18, -4.8, 4.5, 3.4);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(254, 202, 202, 0.65)';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(9, -5.2);
+        ctx.lineTo(18.5, -5.2);
+        ctx.stroke();
+
+        ctx.restore();
+        ctx.restore();
+      }
+
+      function drawSpaceBackground(dt, elapsed) {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, width, height);
+
+        for (let i = 0; i < nebulae.length; i++) {
+          const n = nebulae[i];
+          const nx = width * n.rx + Math.cos(elapsed * 0.00015 + i) * 24;
+          const ny = height * n.ry + Math.sin(elapsed * 0.00018 + i) * 20;
+          const radius = Math.max(width, height) * n.rad;
+          const grad = ctx.createRadialGradient(nx, ny, 0, nx, ny, radius);
+          grad.addColorStop(0, n.colorA);
+          grad.addColorStop(1, n.colorB);
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        const parallaxX = pointer.active ? ((pointer.x - width * 0.5) / width) * -14 : 0;
+        const parallaxY = pointer.active ? ((pointer.y - height * 0.5) / height) * -14 : 0;
+
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+        ctx.beginPath();
+        for (let i = 0; i < stars.length; i++) {
+          const st = stars[i];
+          st.twinklePhase += st.twinkleSpeed * dt;
+          const sx = ((st.x * width + parallaxX * st.depth) % width + width) % width;
+          const sy = ((st.y * height + parallaxY * st.depth) % height + height) % height;
+          ctx.moveTo(sx + st.size, sy);
+          ctx.arc(sx, sy, st.size, 0, Math.PI * 2);
+        }
+        ctx.fill();
+
+        for (let i = starTrails.length - 1; i >= 0; i--) {
+          const tr = starTrails[i];
+          tr.x += tr.vx * dt;
+          tr.y += tr.vy * dt;
+          tr.alpha -= 0.022 * dt;
+          if (tr.alpha <= 0) {
+            starTrails.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, tr.alpha);
+          if (tr.glow) {
+            ctx.fillStyle = 'rgba(255, 77, 184, 0.25)';
+            ctx.beginPath();
+            ctx.arc(tr.x, tr.y, tr.r * 2.1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = tr.color;
+          ctx.beginPath();
+          ctx.arc(tr.x, tr.y, tr.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      let lastTime = performance.now();
+
+      function animate(now) {
+        const rawDt = (now - lastTime) / 16.6667;
+        lastTime = now;
+        const dt = Math.max(0.1, Math.min(3, rawDt || 1));
+
+        drawSpaceBackground(dt, now);
+
+        const mobile = isMobileViewport();
+        heartAngleY += 0.0035 * dt;
+        const cosY = Math.cos(heartAngleY);
+        const sinY = Math.sin(heartAngleY);
+        const maxHeartWidth = mobile ? width * 0.62 : width * 0.42;
+        const maxHeartHeight = mobile ? height * 0.34 : height * 0.46;
+        const heartScale = Math.max(3.5, Math.min(maxHeartWidth / 34, maxHeartHeight / 32));
+        const centerX = width * 0.5;
+        const centerY = mobile ? height * 0.36 : height * 0.46;
+
+        for (let i = 0; i < heartParticles.length; i++) {
+          heartParticles[i].update(cosY, sinY, heartScale, centerX, centerY, dt);
+        }
+        drawHeartParticles(heartParticles);
+
+        updateOrca(dt, now);
+        drawOrca();
+
+        updateTinyBear(dt);
+        drawTinyBearAndLetters(dt);
+
+        requestAnimationFrame(animate);
+      }
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
